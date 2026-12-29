@@ -48,6 +48,9 @@
  
   /* hidden text tags. !important so the site's css can't flatten them */
   #crafter #editor { caret-color: #1d2027 !important; }
+  /* the page around the tool must not switch off clicking or text selection in the box */
+  #crafter #editor { -webkit-user-select: text !important; user-select: text !important; pointer-events: auto !important; cursor: text !important; position: relative; z-index: 1; }
+  #crafter textarea, #crafter input { -webkit-user-select: text !important; user-select: text !important; pointer-events: auto !important; }
   #crafter .inv {
     display: inline-block !important; margin: 0 1px !important; border-radius: 4px !important;
     font-size: 12px; line-height: 1.6; vertical-align: baseline; cursor: pointer; user-select: none;
@@ -78,6 +81,22 @@
     position: fixed; display: none; max-width: 260px; z-index: 10; padding: 8px 10px;
     background: #1d2027; color: #fff; border-radius: 6px; font-size: 13px; pointer-events: none;
   }
+ 
+  #crafter .item { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  #crafter .item b { width: 190px; flex: none; font-weight: 500; font-size: 13px; }
+  #crafter .item code { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+  @media (max-width: 600px) {
+    #crafter .item { flex-wrap: wrap; }
+    #crafter .item b { width: 100%; }
+  }
+ 
+  /* nothing below should move around while you use it */
+  #crafter #editor, #crafter #cleanView { height: 240px; min-height: 140px; max-height: none; resize: vertical; }
+  #crafter #copyBtn { min-width: 156px; justify-content: center; }
+  #crafter #eyeBtn { min-width: 164px; justify-content: center; }
+  #crafter .item button { min-width: 100px; justify-content: center; }
+  #crafter #found, #crafter #picked { min-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #crafter .spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 14px 0; }
   #crafter .spread label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
   #crafter .spread select, #crafter .spread input { width: 100%; height: 36px; font-size: 14px; color: var(--text); }
   #crafter .spread button { height: 36px; }
@@ -299,22 +318,6 @@ const CODECS = {
   'Unicode tags (invisible)': tags,
   'Zero-width binary (invisible)': zw
 };
- 
-// ---------- hidden characters ----------
-// [code point, button label, hover text]
-const INVISIBLE = [
-  [0x200B, 'ZWSP', 'Zero-width space. Splits a word without showing any gap.'],
-  [0x200C, 'ZWNJ', 'Zero-width non-joiner. Stops two letters from joining.'],
-  [0x200D, 'ZWJ',  'Zero-width joiner. Glues characters together, like in combined emoji.'],
-  [0x2060, 'WJ',   'Word joiner. Invisible, and stops a line break.'],
-  [0xFEFF, 'BOM',  'Byte order mark. Normally at the start of a file, invisible elsewhere.'],
-  [0x00AD, 'SHY',  'Soft hyphen. Only shows if the word wraps to a new line.'],
-  [0x00A0, 'NBSP', 'No-break space. Looks like a space but is a different character.'],
-  [0x3164, 'HF',   'Hangul filler. Looks blank but counts as a letter.'],
-  [0x180E, 'MVS',  'Mongolian vowel separator. An invisible spacing control.'],
-  [0x200E, 'LRM',  'Left-to-right mark. Hints the reading direction.'],
-  [0x200F, 'RLM',  'Right-to-left mark. Same, for right-to-left.'],
-  [0x202E, 'RLO',  'Right-to-left override. Makes the text after it display backwards.'],
   [0x202C, 'PDF',  'Pop directional formatting. Ends an RLO. Not related to PDF files.']
 ];
 // matches any hidden character
@@ -692,6 +695,27 @@ function stopEditing() {
 }
  
 // keep the cursor where it was when a tag is pressed
+// if the page around the tool blocked the normal click, put the cursor in the box ourselves
+editor.addEventListener('click', e => {
+  if (document.activeElement === editor || e.target.closest('.inv')) return;
+  editor.focus();
+  // find the spot that was clicked (browsers name this differently)
+  let range = null;
+  if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
+  else if (document.caretPositionFromPoint) {
+    const spot = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (spot) { range = document.createRange(); range.setStart(spot.offsetNode, spot.offset); }
+  }
+  // a click on empty space goes to the end of the text
+  if (!range || !editor.contains(range.startContainer)) {
+    range = document.createRange(); range.selectNodeContents(editor); range.collapse(false);
+  }
+  range.collapse(true);
+  getSelection().removeAllRanges();
+  getSelection().addRange(range);
+});
+// keys typed in the tool stay in the tool, so page shortcuts don't swallow them
+$('crafter').addEventListener('keydown', e => e.stopPropagation());
 editor.addEventListener('mousedown', e => {
   if (e.target.closest('.inv')) e.preventDefault();
 });
