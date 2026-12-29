@@ -78,22 +78,6 @@
     position: fixed; display: none; max-width: 260px; z-index: 10; padding: 8px 10px;
     background: #1d2027; color: #fff; border-radius: 6px; font-size: 13px; pointer-events: none;
   }
- 
-  #crafter .item { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
-  #crafter .item b { width: 190px; flex: none; font-weight: 500; font-size: 13px; }
-  #crafter .item code { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
-  @media (max-width: 600px) {
-    #crafter .item { flex-wrap: wrap; }
-    #crafter .item b { width: 100%; }
-  }
- 
-  /* nothing below should move around while you use it */
-  #crafter #editor, #crafter #cleanView { height: 240px; min-height: 140px; max-height: none; resize: vertical; }
-  #crafter #copyBtn { min-width: 156px; justify-content: center; }
-  #crafter #eyeBtn { min-width: 164px; justify-content: center; }
-  #crafter .item button { min-width: 100px; justify-content: center; }
-  #crafter #found, #crafter #picked { min-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #crafter .spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 14px 0; }
   #crafter .spread label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
   #crafter .spread select, #crafter .spread input { width: 100%; height: 36px; font-size: 14px; color: var(--text); }
   #crafter .spread button { height: 36px; }
@@ -216,6 +200,9 @@
 </div>
  
 <script>
+// everything sits inside one function, so the page can run this file again
+// (each time you reopen the tool) without "already declared" errors
+(() => {
 // ---------- encoders ----------
 // every codec has enc() and dec(). text goes through UTF-8 so emoji don't break
 // turns text into bytes and back
@@ -961,6 +948,7 @@ document.addEventListener('focusout', hideTip);
  
 // first draw on page load
 refresh();
+})();
 </script>
 </body>
 </html>
