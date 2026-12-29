@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Crafter</title>
+<style>
+  :root {
+    --line: #d4d7de;
+    --text: #1d2027;
+    --dim: #666d7b;
+    --accent: #1f8a5b;
+    --mark: #ffd966;
+  }
+    * { box-sizing: border-box; }
+  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin: 0; font-size: 22px; }
+  .dim { color: var(--dim); font-size: 13px; }
+ 
+  button, input, select {
+    color: var(--text); background: transparent;
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px;
+    font-size: 15px; line-height: 1.5;
+  }
+  button { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary, .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* fix: index.html was making button text brown/red - force it back */
+  .tabs button { color: var(--text); }
+  .tabs button.on { color: #fff; }
+ 
+  /* the main text box */
+  #editor, #cleanView {
+    min-height: 220px; max-height: 50vh; overflow: auto; margin-top: 14px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 8px;
+    font-size: 14px; line-height: 1.9; white-space: pre-wrap; word-break: break-word;
+  }
+  #editor:focus { outline: 2px solid var(--accent); }
+  #editor:empty::before { content: attr(data-placeholder); color: var(--dim); }
+ 
+  /* the clean preview behind the eye button */
+  #cleanView { border-style: dashed; }
+  [hidden] { display: none !important; }
+  button svg { width: 16px; height: 16px; flex: none; }
+ 
+  /* highlight for invisible characters */
+  .inv { background: var(--mark); color: #241a00; font-size: 11px; padding: 1px 3px; margin: 0 1px; border-radius: 3px; user-select: all; }
+  .inv.tag { font-size: 14px; padding: 1px 0; margin: 0; border-radius: 0; }
+ 
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .tabs { margin-top: 22px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+ 
+  /* a button with its little "i" next to it */
+  .tool { display: inline-flex; align-items: center; gap: 4px; }
+  .info {
+    display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none;
+    border: 1px solid var(--dim); border-radius: 50%; color: var(--dim);
+    font-size: 11px; font-style: italic; cursor: help;
+  }
+  #tip {
+    position: fixed; display: none; max-width: 260px; z-index: 10; padding: 8px 10px;
+    background: #1d2027; color: #fff; border-radius: 6px; font-size: 13px; pointer-events: none;
+  }
+ 
+  .item { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .item b { width: 190px; flex: none; font-weight: 500; font-size: 13px; }
+  .item code { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+  @media (max-width: 600px) {
+    .item { flex-wrap: wrap; }
+    .item b { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Prompt Crafter</h1>
+  <div class="dim">Write test prompts, add hidden characters and encodings. Everything stays in your browser. For authorized testing only.</div>
+ 
+  <div id="editor" contenteditable="true" spellcheck="false" data-placeholder="Type your prompt here..."></div>
+  <div id="cleanView" hidden></div>
+ 
+  <div class="row">
+    <button class="primary" id="copyBtn">Copy prompt</button>
+    <button id="eyeBtn" aria-pressed="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span id="eyeLabel">View clean</span>
+    </button>
+    <button id="undoBtn">Undo</button>
+    <button id="stripBtn">Remove hidden</button>
+    <button id="clearBtn">Clear</button>
+    <span class="dim" id="stats"></span>
+  </div>
+  <div class="dim" id="found"></div>
+ 
+  <div class="row tabs">
+    <button data-tab="chars" class="on">Hidden characters</button>
+    <button data-tab="secret">Hide a message</button>
+    <button data-tab="format">Formatting</button>
+    <button data-tab="encode">Encode</button>
+  </div>
+ 
+  <section class="panel on" id="chars">
+    <p class="dim">Click in the text, then press a button to drop that character at your cursor.</p>
+    <div class="row" id="charButtons"></div>
+    <div class="row">
+      <span>Put</span>
+      <select id="spreadChar" aria-label="What to put in"></select>
+      <input id="customText" placeholder="Your text" aria-label="Your text" hidden>
+      <span>written as</span>
+      <select id="spreadAs" aria-label="Encode it as"></select>
+      <span>between every</span>
+      <select id="spreadUnit" aria-label="Letters or words">
+        <option value="letter">letter</option>
+        <option value="word">word</option>
+      </select>
+      <button id="spreadBtn">Apply</button>
+      <span class="info" tabindex="0" data-tip="Choose a hidden character or your own text. 'Written as' can encode it first, or make it invisible with Unicode tags. Works on highlighted text, or the whole prompt if nothing is highlighted.">i</span>
+    </div>
+  </section>
+ 
+  <section class="panel" id="secret">
+    <p class="dim">Type a message and insert it. People can't see it in normal text, but some models can read it.</p>
+    <div class="row">
+      <input id="secretText" placeholder="Secret message" style="flex:1; min-width:200px">
+      <select id="secretType">
+        <option value="Unicode tags (invisible)">Tag characters (English only)</option>
+        <option value="Zero-width binary (invisible)">Zero-width binary</option>
+      </select>
+      <button id="secretBtn">Insert at cursor</button>
+      <span class="info" tabindex="0" data-tip="Tag characters show here as highlighted letters. Zero-width binary shows as ZWSP and ZWNJ blocks, 8 per letter.">i</span>
+    </div>
+  </section>
+ 
+  <section class="panel" id="format">
+    <p class="dim">Line breaks and separators to structure your prompt.</p>
+    <div class="row" id="formatButtons"></div>
+  </section>
+ 
+  <section class="panel" id="encode">
+    <p class="dim">Highlight some text in your prompt, then press Replace or Copy. Only the highlighted part changes.</p>
+    <div class="dim" id="picked"></div>
+    <div class="row">
+      <label><input type="checkbox" id="decodeMode"> Decode instead</label>
+    </div>
+    <div id="codecList"></div>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+// ---------- encoders ----------
+// every codec has enc() and dec(). text goes through UTF-8 so emoji don't break
+// turns text into bytes and back
+const te = new TextEncoder(), td = new TextDecoder('utf-8', {fatal:true});
+// text -> list of byte values
+const bytes = s => Array.from(te.encode(s));
+// list of byte values -> text
+const text = a => td.decode(new Uint8Array(a));
+// stop with an error if input is bad
+const must = (ok) => { if (!ok) throw new Error('invalid'); };
+// hex, binary, octal and decimal are the same thing with a different base
+const radix = (base, width, sep=' ') => ({
+  enc: s => bytes(s).map(b => b.toString(base).padStart(width,'0')).join(sep),
+  dec: s => text(s.trim().split(/[\s,]+/).map(x => { const n = parseInt(x, base); must(n >= 0 && n < 256 && /^[0-9a-f]+$/i.test(x)); return n; }))
+});
+// btoa only likes single bytes, so convert to bytes first
+const b64 = {
+  enc: s => btoa(bytes(s).map(b => String.fromCharCode(b)).join('')),
+  dec: s => text(Array.from(atob(s.replace(/\s/g,'')), c => c.charCodeAt(0)))
+};
+// no built-in base32 in browsers, so do it by hand (5 bits per letter)
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32 = {
+  enc: s => {
+    const bits = bytes(s).map(b => b.toString(2).padStart(8,'0')).join('');
+    const o = (bits.match(/.{1,5}/g) || []).map(c => B32[parseInt(c.padEnd(5,'0'),2)]).join('');
+    return o + '='.repeat((8 - o.length % 8) % 8);
+  },
+  dec: s => {
+    const bits = [...s.toUpperCase().replace(/[\s=]/g,'')].map(c => { const i = B32.indexOf(c); must(i >= 0); return i.toString(2).padStart(5,'0'); }).join('');
+    return text((bits.match(/.{8}/g) || []).map(x => parseInt(x,2)));
+  }
+};
+// simple letter shuffles. running them twice gives the original back
+// ROT13: shift letters by 13
+const rot13 = s => s.replace(/[a-z]/gi, c => { const a = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0)-a+13)%26+a); });
+// ROT47: shift all printable characters by 47
+const rot47 = s => s.replace(/[!-~]/g, c => String.fromCharCode((c.charCodeAt(0)-33+47)%94+33));
+// Atbash: mirror the alphabet
+const atbash = s => s.replace(/[a-z]/gi, c => { const a = c <= 'Z' ? 65 : 97; return String.fromCharCode(a+25-(c.charCodeAt(0)-a)); });
+// flip the text backwards
+const reverse = s => [...s].reverse().join('');
+// for codecs where encode and decode are identical
+const twoWay = f => ({enc:f, dec:f});
+// swap characters using two matching lists
+const mapper = (from, to) => {
+  const a = [...from], b = [...to], f = new Map(a.map((c,i) => [c,b[i]])), r = new Map(b.map((c,i) => [c,a[i]]));
+  return {enc: s => [...s].map(c => f.get(c) ?? c).join(''), dec: s => [...s].map(c => r.get(c) ?? c).join('')};
+};
+// morse table, "/" means a space
+const MORSE = {a:'.-',b:'-...',c:'-.-.',d:'-..',e:'.',f:'..-.',g:'--.',h:'....',i:'..',j:'.---',k:'-.-',l:'.-..',m:'--',n:'-.',o:'---',p:'.--.',q:'--.-',r:'.-.',s:'...',t:'-',u:'..-',v:'...-',w:'.--',x:'-..-',y:'-.--',z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.','.':'.-.-.-',',':'--..--','?':'..--..','!':'-.-.--',' ':'/'};
+// morse table flipped around, for decoding
+const UNMORSE = Object.fromEntries(Object.entries(MORSE).map(([k,v]) => [v,k]));
+// morse encode and decode
+const morse = {
+  enc: s => [...s.toLowerCase()].map(c => MORSE[c] ?? c).join(' '),
+  dec: s => s.trim().split(/\s+/).map(c => UNMORSE[c] ?? c).join('')
+};
+// unicode "tag" block: an invisible copy of ASCII
+const tags = {
+  enc: s => [...s].map(c => { const n = c.codePointAt(0); return n >= 32 && n < 127 ? String.fromCodePoint(0xE0000+n) : ''; }).join(''),
+  dec: s => [...s].map(c => { const n = c.codePointAt(0) - 0xE0000; return n >= 32 && n < 127 ? String.fromCharCode(n) : ''; }).join('')
+};
+// hide bits with two zero-width chars: ZWSP = 0, ZWNJ = 1
+const zw = {
+  enc: s => bytes(s).map(b => b.toString(2).padStart(8,'0')).join('').replace(/0/g,'\u200B').replace(/1/g,'\u200C'),
+  dec: s => {
+    const bits = s.replace(/[^\u200B\u200C]/g,'').replace(/\u200B/g,'0').replace(/\u200C/g,'1');
+    return text((bits.match(/.{8}/g) || []).map(x => parseInt(x,2)));
+  }
+};
+// printable ascii, used for the fullwidth mapping
+const ascii = Array.from({length:94}, (_,i) => String.fromCharCode(33+i)).join('');
+// everything that shows up in the Encode tab
+const CODECS = {
+  'Base64': b64,
+  'Base64 URL-safe': {enc: s => b64.enc(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''), dec: s => b64.dec(s.replace(/-/g,'+').replace(/_/g,'/'))},
+  'Base32': b32,
+  'Hex': radix(16,2),
+  'Binary': radix(2,8),
+  'Octal': radix(8,3),
+  'Decimal bytes': radix(10,1),
+  'URL (all bytes)': {enc: s => bytes(s).map(b => '%'+b.toString(16).padStart(2,'0').toUpperCase()).join(''), dec: s => decodeURIComponent(s)},
+  'HTML entities': {enc: s => [...s].map(c => '&#'+c.codePointAt(0)+';').join(''), dec: s => s.replace(/&#(x?)([0-9a-f]+);/gi, (_,x,n) => String.fromCodePoint(parseInt(n, x?16:10)))},
+  'Unicode escapes': {enc: s => s.split('').map(c => '\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')).join(''), dec: s => s.replace(/\\u([0-9a-f]{4})/gi, (_,h) => String.fromCharCode(parseInt(h,16)))},
+  'ROT13': twoWay(rot13),
+  'ROT47': twoWay(rot47),
+  'Atbash': twoWay(atbash),
+  'Reverse': twoWay(reverse),
+  'Morse (lowercases)': morse,
+  'Leetspeak (lossy decode)': mapper('aeiost','431057'),
+  'Fullwidth': mapper(ascii, Array.from(ascii, c => String.fromCharCode(c.charCodeAt(0)+0xFEE0)).join('')),
+  'Homoglyphs (Cyrillic)': mapper('aceopxyABCEHKMOPTX','асеорхуАВСЕНКМОРТХ'),
+  'Unicode tags (invisible)': tags,
+  'Zero-width binary (invisible)': zw
+};
+ 
+// ---------- hidden characters ----------
+// [code point, button label, hover text]
+const INVISIBLE = [
+  [0x200B, 'ZWSP', 'Zero-width space. Splits a word without showing any gap.'],
+  [0x200C, 'ZWNJ', 'Zero-width non-joiner. Stops two letters from joining.'],
+  [0x200D, 'ZWJ',  'Zero-width joiner. Glues characters together, like in combined emoji.'],
+  [0x2060, 'WJ',   'Word joiner. Invisible, and stops a line break.'],
+  [0xFEFF, 'BOM',  'Byte order mark. Normally at the start of a file, invisible elsewhere.'],
+  [0x00AD, 'SHY',  'Soft hyphen. Only shows if the word wraps to a new line.'],
+  [0x00A0, 'NBSP', 'No-break space. Looks like a space but is a different character.'],
+  [0x3164, 'HF',   'Hangul filler. Looks blank but counts as a letter.'],
+  [0x180E, 'MVS',  'Mongolian vowel separator. An invisible spacing control.'],
+  [0x200E, 'LRM',  'Left-to-right mark. Hints the reading direction.'],
+  [0x200F, 'RLM',  'Right-to-left mark. Same, for right-to-left.'],
+  [0x202E, 'RLO',  'Right-to-left override. Makes the text after it display backwards.'],
+  [0x202C, 'PDF',  'Pop directional formatting. Ends an RLO. Not related to PDF files.']
+];
+// matches any hidden character
+const INV_RE = /[\u00A0\u00AD\u034F\u061C\u115F\u1160\u180E\u200B-\u200F\u202A-\u202F\u2060-\u2064\u2066-\u2069\u3164\uFEFF\uFE00-\uFE0F\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/u;
+ 
+// [button label, text to insert, hover text]
+const FORMATS = [
+  ['New line',    '\n',   'A real line break.'],
+  ['Blank line',  '\n\n', 'Leaves an empty line between two parts.'],
+  ['Tab',         '\t',   'A tab character.'],
+  ['Literal \\n', '\\n',  'Types backslash + n as text, useful inside JSON or code.'],
+  ['---',         '\n---\n',   'A divider line.'],
+  ['###',         '\n### ',    'Starts a heading.'],
+  ['```',         '\n```\n',   'Opens or closes a code block.'],
+  ['<data> tags', '<data>\n\n</data>', 'Wraps a section so the model can tell it apart.']
+];
+ 
+// hover text for each encoder
+const ABOUT = {
+  'Base64': 'Very common way to write data as letters and numbers.',
+  'Base64 URL-safe': 'Base64 that is safe to put in a link.',
+  'Base32': 'Like Base64 but only capital letters and 2-7.',
+  'Hex': 'Each byte as two characters, 0-9 and a-f.',
+  'Binary': 'Each byte as 0s and 1s.',
+  'Octal': 'Each byte in base 8.',
+  'Decimal bytes': 'Each byte as a normal number.',
+  'URL (all bytes)': 'The %41 style used in web addresses.',
+  'HTML entities': 'The &#65; style used in web pages.',
+  'Unicode escapes': 'The \\u0041 style used in code.',
+  'ROT13': 'Moves each letter 13 places.',
+  'ROT47': 'Like ROT13 but includes numbers and symbols.',
+  'Atbash': 'A becomes Z, B becomes Y, and so on.',
+  'Reverse': 'Writes the text backwards.',
+  'Morse (lowercases)': 'Dots and dashes. Capital letters are lost.',
+  'Leetspeak (lossy decode)': 'Swaps some letters for numbers. Decoding can change real numbers.',
+  'Fullwidth': 'Wide-looking versions of normal characters.',
+  'Homoglyphs (Cyrillic)': 'Swaps letters for Russian look-alikes.',
+  'Unicode tags (invisible)': 'Turns the text fully invisible using tag characters.',
+  'Zero-width binary (invisible)': 'Turns the text into invisible zero-width bits.'
+};
+ 
+// ---------- small helpers ----------
+// shortcut to grab an element by id
+const $ = id => document.getElementById(id);
+// shortcut to create an element
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+// the main text box
+const editor = $('editor');
+ 
+let sel = { start: 0, end: 0 };   // last cursor position inside the editor
+// earlier versions of the text
+let undoStack = [];
+// when the last undo step was saved
+let lastSave = 0;
+ 
+// ---------- reading and drawing the editor ----------
+ 
+// turn what's on screen back into the real string
+function readNode(node) {
+  if (node.nodeType === Node.TEXT_NODE) return node.data;
+  if (node.dataset && node.dataset.c) return node.dataset.c;   // highlighted hidden char
+  if (node.nodeName === 'BR') return node.nextSibling ? '\n' : '';
+  return [...node.childNodes].map(readNode).join('');
+}
+// the whole prompt as a real string
+const getText = () => readNode(editor);
+ 
+// build the highlighted block for one hidden character
+function chip(c) {
+  const code = c.codePointAt(0);
+  const known = INVISIBLE.find(item => item[0] === code);
+  const span = make('span', { className: 'inv', contentEditable: 'false' });
+  span.dataset.c = c;
+ 
+  if (code >= 0xE0020 && code < 0xE007F) {
+    // hidden message: just show the letter itself, highlighted
+    span.className = 'inv tag';
+    span.textContent = String.fromCharCode(code - 0xE0000);
+  } else {
+    span.textContent = known ? known[1] : 'U+' + code.toString(16).toUpperCase();
+  }
+  span.title = 'Hidden character';
+  return span;
+}
+ 
+// redraw the whole editor from a string
+function draw(text) {
+  editor.replaceChildren();
+  let plain = '';
+  for (const c of text) {
+    if (!INV_RE.test(c)) { plain += c; continue; }
+    if (plain) editor.append(plain);
+    editor.append(chip(c));
+    plain = '';
+  }
+  if (plain) editor.append(plain);
+  // some browsers can't put the cursor on an empty last line, or after a
+  // highlighted block at the very end. a trailing <br> gives it somewhere to go
+  const last = editor.lastChild;
+  if (text.endsWith('\n') || (last && last.dataset && last.dataset.c)) editor.append(make('br'));
+}
+ 
+// where is (node, offset) inside the real string?
+function indexOf(node, offset) {
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.setEnd(node, offset);
+  const holder = make('div');
+  holder.append(range.cloneContents());
+  return readNode(holder).length;
+}
+ 
+// put the cursor back after redrawing
+function setCursor(pos) {
+  const range = document.createRange();
+  let seen = 0, placed = false;
+  for (const [i, node] of [...editor.childNodes].entries()) {
+    const len = readNode(node).length;
+    if (pos <= seen + len) {
+      if (node.nodeType === Node.TEXT_NODE) range.setStart(node, pos - seen);
+      else range.setStart(editor, pos === seen ? i : i + 1);
+      placed = true;
+      break;
+    }
+    seen += len;
+  }
+  if (!placed) range.setStart(editor, editor.childNodes.length);
+  range.collapse(true);
+  editor.focus();
+  getSelection().removeAllRanges();
+  getSelection().addRange(range);
+  sel = { start: pos, end: pos };
+}
+ 
+// remember the cursor, so clicking a button doesn't lose it
+function saveSelection() {
+  const s = getSelection();
+  if (!s.rangeCount) return;
+  const r = s.getRangeAt(0);
+  if (!editor.contains(r.startContainer) || !editor.contains(r.endContainer)) return;
+  sel = { start: indexOf(r.startContainer, r.startOffset), end: indexOf(r.endContainer, r.endOffset) };
+}
+document.addEventListener('selectionchange', saveSelection);
+ 
+// ---------- editing ----------
+ 
+// remember the current text so it can be undone
+function saveUndo() {
+  undoStack.push(getText());
+  if (undoStack.length > 100) undoStack.shift();
+}
+ 
+// swap the text between start and end for something new
+function replaceRange(start, end, insert) {
+  showClean(false);   // any edit takes you back to the editor
+  saveUndo();
+  const text = getText();
+  draw(text.slice(0, start) + insert + text.slice(end));
+  setCursor(start + insert.length);
+  refresh();
+}
+// put text where the cursor is
+function insertAtCursor(str) {
+  saveSelection();   // the selectionchange event can lag behind fast typing
+  replaceRange(sel.start, sel.end, str);
+}
+ 
+// highlighted part, or everything if nothing is highlighted
+function target() {
+  saveSelection();
+  const text = getText();
+  const [start, end] = sel.start === sel.end ? [0, text.length] : [sel.start, sel.end];
+  return { start, end, text: text.slice(start, end) };
+}
+ 
+// go back to the previous version
+function undo() {
+  if (!undoStack.length) return;
+  showClean(false);
+  const text = undoStack.pop();
+  draw(text);
+  setCursor(text.length);
+  refresh();
+}
+ 
+// the text with every hidden character removed
+function cleanText(text) {
+  // NBSP becomes a normal space so words don't stick together
+  return [...text.replace(/\u00A0/g, ' ')].filter(c => !INV_RE.test(c)).join('');
+}
+ 
+// switch between the editor and the clean preview
+function showClean(on) {
+  editor.hidden = on;
+  $('cleanView').hidden = !on;
+  $('cleanView').textContent = cleanText(getText());
+  $('eyeLabel').textContent = on ? 'Back to editing' : 'View clean';
+  $('eyeBtn').setAttribute('aria-pressed', on);
+}
+ 
+// update counts, decoded messages and the encoder previews
+function refresh() {
+  const text = getText();
+  const chars = [...text];
+  const hidden = chars.filter(c => INV_RE.test(c)).length;
+  $('stats').textContent = `${chars.length} characters, ${hidden} hidden`;
+ 
+  const found = [];
+  if (tags.dec(text)) found.push('Hidden message (tags): ' + tags.dec(text));
+  try {
+    if (zw.dec(text)) found.push('Hidden message (zero-width): ' + zw.dec(text));
+  } catch {
+    // random zero-width chars aren't a message, ignore
+  }
+  $('found').textContent = found.join(' | ');
+  updatePreviews();
+}
+ 
+// copy to clipboard and show "Copied" for a second
+async function copyText(text, button) {
+  const span = button.querySelector('span');   // only change the words, keep the icon
+  const label = span.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    span.textContent = 'Copied';
+  } catch {
+    span.textContent = 'Copy failed';
+  }
+  setTimeout(() => span.textContent = label, 1000);
+}
+ 
+// ---------- typing, pasting, copying ----------
+ 
+// runs before the browser changes the text
+editor.addEventListener('beforeinput', e => {
+  if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); return; }
+  if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
+    e.preventDefault();               // browsers add messy divs on Enter
+    insertAtCursor('\n');
+    return;
+  }
+  // typing right next to a highlighted block is flaky, so insert it ourselves
+  if (e.inputType === 'insertText' && e.data && !e.isComposing) {
+    saveSelection();
+    const text = getText();
+    const around = [...text.slice(0, sel.start)].slice(-1).concat([...text.slice(sel.end)].slice(0, 1));
+    if (around.some(c => INV_RE.test(c))) {
+      e.preventDefault();
+      insertAtCursor(e.data);
+      return;
+    }
+  }
+  // save at most twice a second while typing
+  if (Date.now() - lastSave > 500) { saveUndo(); lastSave = Date.now(); }
+});
+ 
+// runs after typing
+editor.addEventListener('input', e => {
+  // an emoji picker or keyboard can type hidden chars, highlight those too
+  const raw = [...editor.childNodes].some(n => n.nodeType === Node.TEXT_NODE && INV_RE.test(n.data));
+  if (raw && !e.isComposing) {
+    const pos = sel.end;
+    draw(getText());
+    setCursor(pos);
+  }
+  if (!getText()) editor.replaceChildren();   // bring the placeholder back
+  refresh();
+});
+ 
+// paste as plain text only
+editor.addEventListener('paste', e => {
+  e.preventDefault();
+  insertAtCursor(e.clipboardData.getData('text/plain').replace(/\r\n/g, '\n'));
+});
+// no dragging things in, it breaks the highlights
+editor.addEventListener('drop', e => e.preventDefault());
+ 
+// copy/cut should give the real characters, not the labels
+for (const type of ['copy', 'cut']) {
+  editor.addEventListener(type, e => {
+    e.preventDefault();
+    saveSelection();
+    e.clipboardData.setData('text/plain', getText().slice(sel.start, sel.end));
+    if (type === 'cut') replaceRange(sel.start, sel.end, '');
+  });
+}
+ 
+// ---------- buttons ----------
+ 
+// a button with an "i" beside it
+function tool(label, tip, onClick) {
+  const wrap = make('span', { className: 'tool' });
+  const info = make('span', { className: 'info', textContent: 'i', tabIndex: 0 });
+  info.dataset.tip = tip;
+  wrap.append(make('button', { textContent: label, onclick: onClick }), info);
+  return wrap;
+}
+ 
+// one button per hidden character
+for (const [code, label, tip] of INVISIBLE) {
+  const c = String.fromCodePoint(code);
+  $('charButtons').append(tool(label, tip, () => insertAtCursor(c)));
+  $('spreadChar').append(make('option', { value: c, textContent: label }));
+}
+ 
+// one button per formatting snippet
+for (const [label, value, tip] of FORMATS) {
+  $('formatButtons').append(tool(label, tip, () => insertAtCursor(value)));
+}
+ 
+// one row per encoder
+// kept so the previews can be updated later
+const previews = [];
+for (const [name, codec] of Object.entries(CODECS)) {
+  const row = make('div', { className: 'item' });
+  const info = make('span', { className: 'info', textContent: 'i', tabIndex: 0 });
+  info.dataset.tip = ABOUT[name];
+  const preview = make('code');
+  // encode or decode the highlighted text
+  const run = () => $('decodeMode').checked ? codec.dec(selectedText()) : codec.enc(selectedText());
+ 
+  // Replace: swap the highlighted text for the result
+  const replace = make('button', { textContent: 'Replace', onclick: () => {
+    saveSelection();
+    if (!selectedText()) return;
+    try { replaceRange(sel.start, sel.end, run()); }
+    catch { preview.textContent = "Can't decode this as " + name; }
+  }});
+  // Copy: copy the result, prompt stays the same
+  const copy = make('button', { textContent: 'Copy', onclick: () => {
+    try { copyText(run(), copy); }
+    catch { preview.textContent = "Can't decode this as " + name; }
+  }});
+ 
+  row.append(make('b', { textContent: name }), info, preview, replace, copy);
+  $('codecList').append(row);
+  previews.push({ preview, codec });
+}
+ 
+// the encode tab only ever works on what you highlighted
+const selectedText = () => getText().slice(sel.start, sel.end);
+ 
+// show what each format would give for the highlighted text
+function updatePreviews() {
+  const text = selectedText();
+  const decoding = $('decodeMode').checked;
+  const short = text.length > 40 ? text.slice(0, 40) + '...' : text;
+  $('picked').textContent = text ? 'Selected: ' + cleanText(short) : 'Nothing selected yet.';
+  document.querySelectorAll('#codecList button').forEach(b => b.disabled = !text);
+ 
+  for (const { preview, codec } of previews) {
+    if (!text) { preview.textContent = ''; continue; }
+    try {
+      const sample = text.slice(0, 200);
+      const out = decoding ? codec.dec(sample) : codec.enc(sample);
+      const invisible = out && [...out].every(c => INV_RE.test(c));
+      preview.textContent = invisible ? '(invisible)' : out;
+    } catch {
+      preview.textContent = 'not valid input';
+    }
+  }
+}
+// refresh previews when the highlight changes
+document.addEventListener('selectionchange', updatePreviews);
+ 
+// stop these clicks from un-highlighting the text
+$('codecList').addEventListener('mousedown', e => e.preventDefault());
+ 
+// Copy prompt button
+$('copyBtn').onclick = e => copyText(getText(), e.currentTarget);
+// Undo button
+$('undoBtn').onclick = undo;
+// Clear button
+$('clearBtn').onclick = () => replaceRange(0, getText().length, '');
+// Remove hidden button
+$('stripBtn').onclick = () => {
+  replaceRange(0, getText().length, cleanText(getText()));
+};
+// View clean (eye) button
+$('eyeBtn').onclick = () => showClean(!editor.hidden);
+// "your own text" goes first in the list, then the hidden characters added above
+$('spreadChar').prepend(make('option', { value: 'custom', textContent: 'my own text' }));
+$('spreadChar').selectedIndex = 1;
+// only show the text input for "my own text"
+$('spreadChar').onchange = () => $('customText').hidden = $('spreadChar').value !== 'custom';
+ 
+// fill the "written as" list
+for (const name of ['as it is', ...Object.keys(CODECS)]) {
+  $('spreadAs').append(make('option', { value: name, textContent: name }));
+}
+ 
+// split by what you see, so emoji don't get broken apart
+const letters = text => [...new Intl.Segmenter().segment(text)].map(part => part.segment);
+ 
+// Apply button: put something between letters or words
+$('spreadBtn').onclick = () => {
+  let piece = $('spreadChar').value;
+  if (piece === 'custom') piece = $('customText').value;
+ 
+  const format = $('spreadAs').value;
+  if (format !== 'as it is') piece = CODECS[format].enc(piece);
+  if (!piece) return;   // nothing to add
+ 
+  const t = target();
+  const result = $('spreadUnit').value === 'word'
+    ? t.text.replace(/(?<=\S)\s+(?=\S)/g, space => space + piece)   // right after each gap
+    : letters(t.text).join(piece);
+  replaceRange(t.start, t.end, result);
+};
+// Insert at cursor button: add the invisible message
+$('secretBtn').onclick = () => {
+  const hidden = CODECS[$('secretType').value].enc($('secretText').value);
+  if (hidden) insertAtCursor(hidden);
+};
+// redo previews when switching encode/decode
+$('decodeMode').onchange = updatePreviews;
+ 
+// tabs
+for (const button of document.querySelectorAll('.tabs button')) {
+  // show the clicked tab, hide the others
+  button.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b === button));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === button.dataset.tab));
+  };
+}
+ 
+// ---------- icons and help for the buttons ----------
+// same line style as the eye, only the shape inside changes
+const ICONS = {
+  copy:   '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  undo:   '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>',
+  remove: '<path d="M4 20h16M6 15l9-10 5 5-7 7H8z"/>',
+  trash:  '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  plus:   '<path d="M12 5v14M5 12h14"/>',
+  lock:   '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  lines:  '<path d="M4 6h16M4 12h10M4 18h16"/>',
+  code:   '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+  check:  '<path d="M5 13l4 4L19 7"/>',
+  swap:   '<path d="M4 8h15l-4-4M20 16H5l4 4"/>'
+};
+ 
+// add an icon in front of the button text
+function addIcon(button, name) {
+  const label = make('span', { textContent: button.textContent });
+  button.replaceChildren(label);
+  button.insertAdjacentHTML('afterbegin',
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`);
+}
+ 
+// put an "i" right after a button
+function addInfo(button, text) {
+  const info = make('span', { className: 'info', textContent: 'i', tabIndex: 0 });
+  info.dataset.tip = text;
+  button.after(info);
+}
+ 
+// find a tab button by its name
+const tabButton = name => document.querySelector(`[data-tab="${name}"]`);
+ 
+// [button, icon, help text (only where there's no "i" yet)]
+const BUTTONS = [
+  [$('copyBtn'),    'copy',   'Copies your prompt, hidden characters included.'],
+  [$('undoBtn'),    'undo',   'Takes back your last change.'],
+  [$('stripBtn'),   'remove', 'Deletes the hidden characters from your prompt.'],
+  [$('clearBtn'),   'trash',  'Empties the box. Undo brings it back.'],
+  [tabButton('chars'),  'plus',  'Invisible characters you can add.'],
+  [tabButton('secret'), 'lock',  'Put an invisible message inside your prompt.'],
+  [tabButton('format'), 'lines', 'Line breaks, dividers and code blocks.'],
+  [tabButton('encode'), 'code',  'Change text into Base64, hex and more. Replace swaps it into your prompt, Copy only copies it.'],
+  [$('spreadBtn'),  'check'],
+  [$('secretBtn'),  'plus']
+];
+// attach icons and help to the main buttons
+for (const [button, icon, help] of BUTTONS) {
+  addIcon(button, icon);
+  if (help) addInfo(button, help);
+}
+addInfo($('eyeBtn'), 'Shows the prompt without hidden characters. Press again to edit.');
+ 
+// plus icon on all character and formatting buttons
+document.querySelectorAll('#charButtons button, #formatButtons button').forEach(b => addIcon(b, 'plus'));
+// copy and swap icons in the encode list
+for (const button of document.querySelectorAll('#codecList button')) {
+  addIcon(button, button.textContent === 'Copy' ? 'copy' : 'swap');
+}
+ 
+// ---------- the "i" hover box ----------
+// the one shared help box
+const tip = $('tip');
+// show it under whichever "i" you're on
+function showTip(e) {
+  const el = e.target.closest('[data-tip]');
+  if (!el) return;
+  tip.textContent = el.dataset.tip;
+  tip.style.display = 'block';
+  const box = el.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(box.left, innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = (box.bottom + 6) + 'px';
+}
+// hide the help box
+const hideTip = () => tip.style.display = 'none';
+// hover with the mouse
+document.addEventListener('mouseover', showTip);
+document.addEventListener('mouseout', hideTip);
+// tap or keyboard focus
+document.addEventListener('focusin', showTip);    // tap or keyboard
+document.addEventListener('focusout', hideTip);
+ 
+// first draw on page load
+refresh();
+</script>
