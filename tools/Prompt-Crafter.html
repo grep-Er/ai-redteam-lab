@@ -5,122 +5,181 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prompt Crafter</title>
 <style>
-  :root {
+  /* this file gets fetched into another page. first throw away that page's styles
+     for everything in here, then add our own below (svg icons are left alone) */
+  #crafter, #crafter :where(*:not(svg, svg *)) { all: revert; }
+ 
+  /* colors in one place so they're easy to change */
+  #crafter {
     --line: #d4d7de;
     --text: #1d2027;
     --dim: #666d7b;
     --accent: #1f8a5b;
     --mark: #ffd966;
   }
-    * { box-sizing: border-box; }
-  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
-  h1 { margin: 0; font-size: 22px; }
-  .dim { color: var(--dim); font-size: 13px; }
+  #crafter * { box-sizing: border-box; }
+  #crafter { margin: 0; color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #crafter h1 { margin: 0; font-size: 22px; }
+  #crafter .dim { color: var(--dim); font-size: 13px; }
  
-  button, input, select {
-    color: var(--text); background: transparent;
+  #crafter button, #crafter input, #crafter select {
+    font: inherit; color: var(--text); background: transparent;
     border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px;
-    font-size: 15px; line-height: 1.5;
   }
-  button { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  button:hover { border-color: var(--accent); }
-  button:disabled { opacity: .45; cursor: default; }
-  button.primary, .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  /* fix: index.html was making button text brown/red - force it back */
-  .tabs button { color: var(--text); }
-  .tabs button.on { color: #fff; }
+  #crafter button { cursor: pointer; }
+  #crafter button:hover { border-color: var(--accent); }
+  #crafter button:disabled { opacity: .45; cursor: default; }
+  #crafter button.primary, #crafter .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
  
   /* the main text box */
-  #editor, #cleanView {
+  #crafter #editor, #crafter #cleanView {
     min-height: 220px; max-height: 50vh; overflow: auto; margin-top: 14px; padding: 12px;
     border: 1px solid var(--line); border-radius: 8px;
-    font-size: 14px; line-height: 1.9; white-space: pre-wrap; word-break: break-word;
+    font: 14px/1.9 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
   }
-  #editor:focus { outline: 2px solid var(--accent); }
-  #editor:empty::before { content: attr(data-placeholder); color: var(--dim); }
+  #crafter #editor:focus { outline: 2px solid var(--accent); }
+  #crafter #editor:empty::before { content: attr(data-placeholder); color: var(--dim); }
  
   /* the clean preview behind the eye button */
-  #cleanView { border-style: dashed; }
-  [hidden] { display: none !important; }
-  button svg { width: 16px; height: 16px; flex: none; }
+  #crafter #cleanView { border-style: dashed; }
+  #crafter [hidden] { display: none !important; }
+  #crafter button { display: inline-flex; align-items: center; gap: 6px; }
+  #crafter button svg { width: 16px; height: 16px; flex: none; }
  
-  /* highlight for invisible characters */
-  .inv { background: var(--mark); color: #241a00; font-size: 11px; padding: 1px 3px; margin: 0 1px; border-radius: 3px; user-select: all; }
-  .inv.tag { font-size: 14px; padding: 1px 0; margin: 0; border-radius: 0; }
+  /* hidden text tags. !important so the site's css can't flatten them */
+  #crafter #editor { caret-color: #1d2027 !important; }
+  #crafter .inv {
+    display: inline-block !important; margin: 0 1px !important; border-radius: 4px !important;
+    font-size: 12px; line-height: 1.6; vertical-align: baseline; cursor: pointer; user-select: none;
+  }
+  #crafter .inv span { background: transparent !important; word-break: break-all; }
+  /* a hidden message: yellow box with a cross */
+  #crafter .inv.msg { padding: 0 3px 0 6px !important; background: #ffd966 !important; color: #241a00 !important; border: 1px solid #c99a00 !important; }
+  #crafter .inv.msg span { color: #241a00 !important; }
+  #crafter .inv .x { display: inline-block; margin-left: 5px; padding: 0 3px !important; border-radius: 3px; font-size: 14px; }
+  #crafter .inv .x:hover { background: #241a00 !important; color: #ffd966 !important; }
+  /* a single hidden character: small blue tag */
+  #crafter .inv.one { padding: 0 4px !important; font-size: 10px; background: #dbeafe !important; color: #173b69 !important; border: 1px dashed #5b8fd0 !important; }
+  #crafter .inv.one:hover { background: #fecaca !important; border-color: #c0392b !important; color: #7f1d1d !important; text-decoration: line-through; }
  
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
-  .tabs { margin-top: 22px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .panel { display: none; }
-  .panel.on { display: block; }
+  #crafter .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  #crafter .tabs { margin-top: 22px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  #crafter .panel { display: none; }
+  #crafter .panel.on { display: block; }
  
   /* a button with its little "i" next to it */
-  .tool { display: inline-flex; align-items: center; gap: 4px; }
-  .info {
+  #crafter .tool { display: inline-flex; align-items: center; gap: 4px; }
+  #crafter .info {
     display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none;
-    border: 1px solid var(--dim); border-radius: 50%; color: var(--dim);
-    font-size: 11px; font-style: italic; cursor: help;
+    border: 1px solid var(--dim) !important; border-radius: 50% !important; color: var(--dim) !important;
+    font: italic 11px serif; cursor: help;
   }
-  #tip {
+  #crafter #tip {
     position: fixed; display: none; max-width: 260px; z-index: 10; padding: 8px 10px;
     background: #1d2027; color: #fff; border-radius: 6px; font-size: 13px; pointer-events: none;
   }
  
-  .item { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
-  .item b { width: 190px; flex: none; font-weight: 500; font-size: 13px; }
-  .item code { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+  #crafter .item { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  #crafter .item b { width: 190px; flex: none; font-weight: 500; font-size: 13px; }
+  #crafter .item code { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
   @media (max-width: 600px) {
-    .item { flex-wrap: wrap; }
-    .item b { width: 100%; }
+    #crafter .item { flex-wrap: wrap; }
+    #crafter .item b { width: 100%; }
   }
+ 
+  /* nothing below should move around while you use it */
+  #crafter #editor, #crafter #cleanView { height: 240px; min-height: 140px; max-height: none; resize: vertical; }
+  #crafter #copyBtn { min-width: 156px; justify-content: center; }
+  #crafter #eyeBtn { min-width: 164px; justify-content: center; }
+  #crafter .item button { min-width: 100px; justify-content: center; }
+  #crafter #found, #crafter #picked { min-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #crafter .spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 14px 0; }
+  #crafter .spread label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+  #crafter .spread select, #crafter .spread input { width: 100%; height: 36px; font-size: 14px; color: var(--text); }
+  #crafter .spread button { height: 36px; }
+  #crafter .spread .own { grid-column: 1 / -1; }
+  #crafter .spread textarea {
+    width: 100%; height: 64px; resize: none; padding: 8px 10px; font: 14px/1.5 ui-monospace, monospace;
+    color: var(--text); background: #fff; border: 1px solid var(--line); border-radius: 6px;
+  }
+  #crafter .spread textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  #crafter .spread textarea:disabled { opacity: .55; cursor: not-allowed; border-style: dashed; }
+  @media (max-width: 760px) {
+    #crafter .spread { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+ 
+  /* the tool's own white card, readable on any page */
+  #crafter { position: relative; background: #fff; border-radius: 8px; max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; text-align: left; }
+  #crafter h1 { color: var(--text); text-shadow: none; }
+  #crafter input, #crafter select { width: auto; max-width: 100%; }
+  #crafter input[type="checkbox"] { padding: 0; }
+  #crafter button { display: inline-flex; align-items: center; }
+  #crafter #tip { position: absolute; }
+  body:has(> #crafter) { margin: 0; }   /* only matters when opened on its own */
 </style>
 </head>
 <body>
-<main>
+<div id="crafter">
   <h1>Prompt Crafter</h1>
   <div class="dim">Write test prompts, add hidden characters and encodings. Everything stays in your browser. For authorized testing only.</div>
  
+  <!-- the editor. hidden characters show up highlighted in here -->
   <div id="editor" contenteditable="true" spellcheck="false" data-placeholder="Type your prompt here..."></div>
+  <!-- same prompt with the hidden characters taken out (read only) -->
   <div id="cleanView" hidden></div>
  
   <div class="row">
+    <!-- copies the prompt with the hidden characters in it -->
     <button class="primary" id="copyBtn">Copy prompt</button>
+    <!-- eye button: preview without hidden characters -->
     <button id="eyeBtn" aria-pressed="false">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
       </svg>
       <span id="eyeLabel">View clean</span>
     </button>
+    <!-- go back one step -->
     <button id="undoBtn">Undo</button>
+    <!-- delete every hidden character -->
     <button id="stripBtn">Remove hidden</button>
+    <!-- empty the text box -->
     <button id="clearBtn">Clear</button>
     <span class="dim" id="stats"></span>
   </div>
   <div class="dim" id="found"></div>
  
   <div class="row tabs">
+    <!-- tab: single invisible characters -->
     <button data-tab="chars" class="on">Hidden characters</button>
+    <!-- tab: invisible message -->
     <button data-tab="secret">Hide a message</button>
+    <!-- tab: line breaks and dividers -->
     <button data-tab="format">Formatting</button>
+    <!-- tab: encode and decode -->
     <button data-tab="encode">Encode</button>
   </div>
  
   <section class="panel on" id="chars">
     <p class="dim">Click in the text, then press a button to drop that character at your cursor.</p>
     <div class="row" id="charButtons"></div>
-    <div class="row">
-      <span>Put</span>
-      <select id="spreadChar" aria-label="What to put in"></select>
-      <input id="customText" placeholder="Your text" aria-label="Your text" hidden>
-      <span>written as</span>
-      <select id="spreadAs" aria-label="Encode it as"></select>
-      <span>between every</span>
-      <select id="spreadUnit" aria-label="Letters or words">
-        <option value="letter">letter</option>
-        <option value="word">word</option>
-      </select>
-      <button id="spreadBtn">Apply</button>
-      <span class="info" tabindex="0" data-tip="Choose a hidden character or your own text. 'Written as' can encode it first, or make it invisible with Unicode tags. Works on highlighted text, or the whole prompt if nothing is highlighted.">i</span>
+    <!-- put anything between letters or words -->
+    <div class="spread">
+      <label class="own">Your text
+        <textarea id="customText" rows="2" disabled placeholder="Choose 'my own text' under Put, then type here"></textarea>
+      </label>
+      <label>Put <select id="spreadChar"></select></label>
+      <label>Written as <select id="spreadAs"></select></label>
+      <label>Between every
+        <select id="spreadUnit">
+          <option value="letter">letter</option>
+          <option value="word">word</option>
+        </select>
+      </label>
+      <!-- adds the chosen thing between letters or words -->
+      <span class="tool">
+        <button id="spreadBtn">Apply</button>
+        <span class="info" tabindex="0" data-tip="Choose a hidden character or your own text. 'Written as' can encode it first, or make it invisible with Unicode tags. Works on highlighted text, or the whole prompt if nothing is highlighted.">i</span>
+      </span>
     </div>
   </section>
  
@@ -132,6 +191,7 @@
         <option value="Unicode tags (invisible)">Tag characters (English only)</option>
         <option value="Zero-width binary (invisible)">Zero-width binary</option>
       </select>
+      <!-- drops the invisible message where the cursor is -->
       <button id="secretBtn">Insert at cursor</button>
       <span class="info" tabindex="0" data-tip="Tag characters show here as highlighted letters. Zero-width binary shows as ZWSP and ZWNJ blocks, 8 per letter.">i</span>
     </div>
@@ -146,12 +206,15 @@
     <p class="dim">Highlight some text in your prompt, then press Replace or Copy. Only the highlighted part changes.</p>
     <div class="dim" id="picked"></div>
     <div class="row">
+      <!-- switches the encode tab to decoding -->
       <label><input type="checkbox" id="decodeMode"> Decode instead</label>
     </div>
     <div id="codecList"></div>
   </section>
-</main>
+<!-- the floating box used by every "i" -->
 <div id="tip"></div>
+</div>
+ 
 <script>
 // ---------- encoders ----------
 // every codec has enc() and dec(). text goes through UTF-8 so emoji don't break
@@ -322,70 +385,94 @@ let lastSave = 0;
  
 // ---------- reading and drawing the editor ----------
  
+// an invisible "guard" text node sits next to tags so the cursor has somewhere to be.
+// it isn't part of your prompt, so it gets skipped when reading
+const GUARD = '\uFEFF';
+function guard() {
+  const node = document.createTextNode(GUARD);
+  node.guard = true;
+  return node;
+}
+ 
 // turn what's on screen back into the real string
 function readNode(node) {
-  if (node.nodeType === Node.TEXT_NODE) return node.data;
-  if (node.dataset && node.dataset.c) return node.dataset.c;   // highlighted hidden char
+  if (node.nodeType === Node.TEXT_NODE) return node.guard ? node.data.replace(GUARD, '') : node.data;
+  if (node.dataset && node.dataset.c) return node.dataset.c;   // a tag holding hidden characters
   if (node.nodeName === 'BR') return node.nextSibling ? '\n' : '';
   return [...node.childNodes].map(readNode).join('');
 }
-// the whole prompt as a real string
 const getText = () => readNode(editor);
  
-// build the highlighted block for one hidden character
-function chip(c) {
+// is this a readable zero-width message, and not just a few loose characters?
+function isZeroWidthMessage(run) {
+  if (run.length % 8) return false;
+  try { return /^[^\x00-\x08\x0E-\x1F]+$/.test(zw.dec(run)); } catch { return false; }
+}
+ 
+// hidden message: one box with its text and a cross
+function messageBox(run, label, method) {
+  const span = make('span', { className: 'inv msg', contentEditable: 'false', title: 'Click to edit, or press the cross to delete' });
+  span.dataset.c = run;
+  span.dataset.method = method;
+  span.append(make('span', { textContent: label }), make('span', { className: 'x', textContent: '\u00D7' }));
+  return span;
+}
+ 
+// single hidden character: a small tag, click it to delete just that one
+function charTag(c) {
   const code = c.codePointAt(0);
   const known = INVISIBLE.find(item => item[0] === code);
-  const span = make('span', { className: 'inv', contentEditable: 'false' });
+  const span = make('span', { className: 'inv one', contentEditable: 'false', title: 'Click to delete' });
   span.dataset.c = c;
- 
-  if (code >= 0xE0020 && code < 0xE007F) {
-    // hidden message: just show the letter itself, highlighted
-    span.className = 'inv tag';
-    span.textContent = String.fromCharCode(code - 0xE0000);
-  } else {
-    span.textContent = known ? known[1] : 'U+' + code.toString(16).toUpperCase();
-  }
-  span.title = 'Hidden character';
+  span.textContent = known ? known[1] : 'U+' + code.toString(16).toUpperCase();
   return span;
+}
+ 
+// split a stretch of hidden characters into messages and single characters
+function tagsFor(run) {
+  const pieces = run.match(/[\u{E0020}-\u{E007E}]+|[\u200B\u200C]{8,}|[\s\S]/gu) || [];
+  return pieces.flatMap(piece => {
+    if (/^[\u{E0020}-\u{E007E}]/u.test(piece)) return messageBox(piece, tags.dec(piece), 'Unicode tags (invisible)');
+    if (piece.length >= 8 && isZeroWidthMessage(piece)) return messageBox(piece, zw.dec(piece), 'Zero-width binary (invisible)');
+    return [...piece].map(charTag);
+  });
 }
  
 // redraw the whole editor from a string
 function draw(text) {
   editor.replaceChildren();
-  let plain = '';
-  for (const c of text) {
-    if (!INV_RE.test(c)) { plain += c; continue; }
+  let plain = '', hidden = '';
+  const flush = () => {
     if (plain) editor.append(plain);
-    editor.append(chip(c));
-    plain = '';
-  }
-  if (plain) editor.append(plain);
-  // some browsers can't put the cursor on an empty last line, or after a
-  // highlighted block at the very end. a trailing <br> gives it somewhere to go
-  const last = editor.lastChild;
-  if (text.endsWith('\n') || (last && last.dataset && last.dataset.c)) editor.append(make('br'));
+    if (hidden) {
+      for (const tag of tagsFor(hidden)) {
 }
  
 // where is (node, offset) inside the real string?
 function indexOf(node, offset) {
-  const range = document.createRange();
-  range.selectNodeContents(editor);
-  range.setEnd(node, offset);
-  const holder = make('div');
-  holder.append(range.cloneContents());
-  return readNode(holder).length;
+  const kids = [...editor.childNodes];
+  const lengthOf = list => list.map(readNode).join('').length;
+  if (node === editor) return lengthOf(kids.slice(0, offset));
+ 
+  let top = node;
+  while (top.parentNode !== editor) top = top.parentNode;
+  const before = lengthOf(kids.slice(0, kids.indexOf(top)));
+  if (top !== node || node.nodeType !== Node.TEXT_NODE) return before + (offset ? readNode(top).length : 0);
+ 
+  const at = node.guard ? node.data.indexOf(GUARD) : -1;
+  return before + (at >= 0 && offset > at ? offset - 1 : offset);
 }
  
-// put the cursor back after redrawing
+// put the cursor back, always inside a text node so it stays visible
 function setCursor(pos) {
   const range = document.createRange();
   let seen = 0, placed = false;
-  for (const [i, node] of [...editor.childNodes].entries()) {
+  for (const node of editor.childNodes) {
     const len = readNode(node).length;
-    if (pos <= seen + len) {
-      if (node.nodeType === Node.TEXT_NODE) range.setStart(node, pos - seen);
-      else range.setStart(editor, pos === seen ? i : i + 1);
+    if (node.nodeType === Node.TEXT_NODE && pos <= seen + len) {
+      const k = pos - seen;
+      const at = node.guard ? node.data.indexOf(GUARD) : -1;
+      range.setStart(node, at >= 0 && k >= at ? k + 1 : k);
       placed = true;
       break;
     }
@@ -399,8 +486,20 @@ function setCursor(pos) {
   sel = { start: pos, end: pos };
 }
  
+// the tag that ends at pos (side -1) or starts at pos (side 1), if there is one
+function tagBeside(pos, side) {
+  let seen = 0;
+  for (const node of editor.childNodes) {
+    const len = readNode(node).length;
+    if (node.dataset?.c && pos === (side < 0 ? seen + len : seen)) return { start: seen, end: seen + len };
+    seen += len;
+  }
+  return null;
+}
+ 
 // remember the cursor, so clicking a button doesn't lose it
 function saveSelection() {
+  if (!editor.isConnected) return;   // left over from an earlier visit
   const s = getSelection();
   if (!s.rangeCount) return;
   const r = s.getRangeAt(0);
@@ -420,6 +519,7 @@ function saveUndo() {
 // swap the text between start and end for something new
 function replaceRange(start, end, insert) {
   showClean(false);   // any edit takes you back to the editor
+  stopEditing();
   saveUndo();
   const text = getText();
   draw(text.slice(0, start) + insert + text.slice(end));
@@ -474,10 +574,10 @@ function refresh() {
  
   const found = [];
   if (tags.dec(text)) found.push('Hidden message (tags): ' + tags.dec(text));
-  try {
-    if (zw.dec(text)) found.push('Hidden message (zero-width): ' + zw.dec(text));
-  } catch {
-    // random zero-width chars aren't a message, ignore
+  // decode each zero-width message on its own, so loose characters don't garble it
+  for (const run of text.match(/[\u200B\u200C]{8,}/g) || []) {
+    if (run.length % 8) continue;
+    try { found.push('Hidden message (zero-width): ' + zw.dec(run)); } catch { /* not a message */ }
   }
   $('found').textContent = found.join(' | ');
   updatePreviews();
@@ -506,6 +606,22 @@ editor.addEventListener('beforeinput', e => {
     insertAtCursor('\n');
     return;
   }
+  if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
+    saveSelection();
+    const back = e.inputType === 'deleteContentBackward';
+    if (sel.start !== sel.end) { e.preventDefault(); replaceRange(sel.start, sel.end, ''); return; }
+    const tag = tagBeside(sel.start, back ? -1 : 1);
+    if (tag) { e.preventDefault(); replaceRange(tag.start, tag.end, ''); return; }
+    // the browser would only delete the invisible guard, so remove the real letter
+    if (getSelection().anchorNode?.guard) {
+      e.preventDefault();
+      const side = back ? getText().slice(0, sel.start) : getText().slice(sel.start);
+      const all = letters(side);
+      const letter = (back ? all[all.length - 1] : all[0]) || '';
+      if (letter) replaceRange(back ? sel.start - letter.length : sel.start, back ? sel.start : sel.start + letter.length, '');
+      return;
+    }
+  }
   // typing right next to a highlighted block is flaky, so insert it ourselves
   if (e.inputType === 'insertText' && e.data && !e.isComposing) {
     saveSelection();
@@ -524,7 +640,7 @@ editor.addEventListener('beforeinput', e => {
 // runs after typing
 editor.addEventListener('input', e => {
   // an emoji picker or keyboard can type hidden chars, highlight those too
-  const raw = [...editor.childNodes].some(n => n.nodeType === Node.TEXT_NODE && INV_RE.test(n.data));
+  const raw = [...editor.childNodes].some(n => n.nodeType === Node.TEXT_NODE && INV_RE.test(readNode(n)));
   if (raw && !e.isComposing) {
     const pos = sel.end;
     draw(getText());
@@ -551,6 +667,52 @@ for (const type of ['copy', 'cut']) {
     if (type === 'cut') replaceRange(sel.start, sel.end, '');
   });
 }
+ 
+// left and right jump over a tag in one press
+editor.addEventListener('keydown', e => {
+  if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+  const side = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!side) return;
+  saveSelection();
+  if (sel.start !== sel.end) return;
+  const tag = tagBeside(sel.start, side);
+  if (tag) { e.preventDefault(); setCursor(side < 0 ? tag.start : tag.end); }
+});
+ 
+// which message is being edited in the "Hide a message" tab
+let editing = null;
+ 
+function stopEditing() {
+  editing = null;
+  const label = $('secretBtn').querySelector('span');
+  if (label) label.textContent = 'Insert at cursor';
+}
+ 
+// keep the cursor where it was when a tag is pressed
+editor.addEventListener('mousedown', e => {
+  if (e.target.closest('.inv')) e.preventDefault();
+});
+ 
+editor.addEventListener('click', e => {
+  const tag = e.target.closest('.inv');
+  if (!tag) return;
+  const kids = [...editor.childNodes];
+  const start = kids.slice(0, kids.indexOf(tag)).map(readNode).join('').length;
+  const run = tag.dataset.c;
+ 
+  // a single character, or the cross on a message: delete it
+  if (tag.classList.contains('one') || e.target.closest('.x')) {
+    replaceRange(start, start + run.length, '');
+    return;
+  }
+  // the message itself: open it for editing
+  editing = { start, run };
+  document.querySelector('[data-tab="secret"]').click();
+  $('secretType').value = tag.dataset.method;
+  $('secretText').value = tag.querySelector('span').textContent;
+  $('secretBtn').querySelector('span').textContent = 'Update message';
+  $('secretText').focus();
+});
  
 // ---------- buttons ----------
  
@@ -609,6 +771,7 @@ const selectedText = () => getText().slice(sel.start, sel.end);
  
 // show what each format would give for the highlighted text
 function updatePreviews() {
+  if (!editor.isConnected) return;
   const text = selectedText();
   const decoding = $('decodeMode').checked;
   const short = text.length > 40 ? text.slice(0, 40) + '...' : text;
@@ -649,7 +812,7 @@ $('eyeBtn').onclick = () => showClean(!editor.hidden);
 $('spreadChar').prepend(make('option', { value: 'custom', textContent: 'my own text' }));
 $('spreadChar').selectedIndex = 1;
 // only show the text input for "my own text"
-$('spreadChar').onchange = () => $('customText').hidden = $('spreadChar').value !== 'custom';
+$('spreadChar').onchange = () => $('customText').disabled = $('spreadChar').value !== 'custom';
  
 // fill the "written as" list
 for (const name of ['as it is', ...Object.keys(CODECS)]) {
@@ -677,9 +840,12 @@ $('spreadBtn').onclick = () => {
 // Insert at cursor button: add the invisible message
 $('secretBtn').onclick = () => {
   const hidden = CODECS[$('secretType').value].enc($('secretText').value);
-  if (hidden) insertAtCursor(hidden);
+  if (editing && getText().slice(editing.start, editing.start + editing.run.length) === editing.run) {
+    replaceRange(editing.start, editing.start + editing.run.length, hidden);
+  } else if (hidden) {
+    insertAtCursor(hidden);
+  }
 };
-// redo previews when switching encode/decode
 $('decodeMode').onchange = updatePreviews;
  
 // tabs
@@ -718,7 +884,9 @@ function addIcon(button, name) {
 function addInfo(button, text) {
   const info = make('span', { className: 'info', textContent: 'i', tabIndex: 0 });
   info.dataset.tip = text;
-  button.after(info);
+  const pair = make('span', { className: 'tool' });
+  button.replaceWith(pair);
+  pair.append(button, info);
 }
  
 // find a tab button by its name
@@ -756,13 +924,15 @@ for (const button of document.querySelectorAll('#codecList button')) {
 const tip = $('tip');
 // show it under whichever "i" you're on
 function showTip(e) {
+  if (!editor.isConnected) return;
   const el = e.target.closest('[data-tip]');
   if (!el) return;
   tip.textContent = el.dataset.tip;
   tip.style.display = 'block';
   const box = el.getBoundingClientRect();
-  tip.style.left = Math.max(8, Math.min(box.left, innerWidth - tip.offsetWidth - 8)) + 'px';
-  tip.style.top = (box.bottom + 6) + 'px';
+  const card = $('crafter').getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(box.left - card.left, card.width - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = (box.bottom - card.top + 6) + 'px';
 }
 // hide the help box
 const hideTip = () => tip.style.display = 'none';
@@ -776,3 +946,6 @@ document.addEventListener('focusout', hideTip);
 // first draw on page load
 refresh();
 </script>
+</body>
+</html>
+ 
