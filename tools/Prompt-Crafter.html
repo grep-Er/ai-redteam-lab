@@ -127,6 +127,16 @@
 </head>
 <body>
 <div id="crafter">
+  <!-- shown only if something goes wrong; the main script removes the first line when it finishes -->
+  <p id="notStarted" style="color:#b00020;font-weight:600">The tool's script has not started. If you can still read this after a few seconds, take a screenshot.</p>
+  <p id="jsError" style="color:#b00020;font:13px/1.5 monospace;white-space:pre-wrap"></p>
+  <script>
+  // write any script error onto the page, so it can be read without opening the console
+  window.addEventListener('error', e => {
+    const box = document.getElementById('jsError');
+    if (box) box.textContent += 'Error: ' + e.message + ' (line ' + e.lineno + ', column ' + e.colno + ')\n';
+  });
+  </script>
   <h1>Prompt Crafter</h1>
   <div class="dim">Write test prompts, add hidden characters and encodings. Everything stays in your browser. For authorized testing only.</div>
  
@@ -222,10 +232,14 @@
 <div id="tip"></div>
 </div>
  
-<script>
+<script id="crafterScript">
 // everything sits inside one function, so the page can run this file again
 // (each time you reopen the tool) without "already declared" errors
 (() => {
+// start only once, even if both the page and the starter below run this file
+const card = document.getElementById('crafter');
+if (card.dataset.ready) return;
+card.dataset.ready = 'yes';
 // ---------- encoders ----------
 // every codec has enc() and dec(). text goes through UTF-8 so emoji don't break
 // turns text into bytes and back
@@ -994,8 +1008,20 @@ document.addEventListener('focusout', hideTip);
  
 // first draw on page load
 refresh();
+// got to the end, so the warning line can go
+document.getElementById('notStarted').remove();
 })();
 </script>
+<!-- starter: a page that only fetches this file does not run the script above.
+     this empty image always fails to load, and that error starts the script -->
+<img src="data:," alt="" style="display:none" onerror="
+  var code = document.getElementById('crafterScript'), box = document.getElementById('crafter');
+  if (code && box && !box.dataset.ready) {
+    var run = document.createElement('script');
+    run.textContent = code.textContent;
+    document.body.appendChild(run);
+    run.remove();
+  }">
 </body>
 </html>
- 
+  
