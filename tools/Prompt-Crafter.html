@@ -446,6 +446,22 @@ function draw(text) {
     if (plain) editor.append(plain);
     if (hidden) {
       for (const tag of tagsFor(hidden)) {
+        // no real text before this tag, so give the cursor a guard to sit in
+        if (editor.lastChild?.nodeType !== Node.TEXT_NODE) editor.append(guard());
+        editor.append(tag);
+      }
+    }
+    plain = hidden = '';
+  };
+  for (const c of text) {
+    const invisible = INV_RE.test(c);
+    if (invisible ? plain : hidden) flush();
+    if (invisible) hidden += c;
+    else plain += c;
+  }
+  flush();
+  if (editor.lastChild?.dataset?.c) editor.append(guard());   // and one after a tag at the very end
+  if (text.endsWith('\n')) editor.append(make('br'));         // lets the cursor sit on an empty last line
 }
  
 // where is (node, offset) inside the real string?
