@@ -529,12 +529,14 @@ if(!still)requestAnimationFrame(frame);
 const PAGES={
   writeups:[
     ['Sample scripture','writeups/Prompt-Crafter.html','2026-12-28'],
-    ['Writeup template','writeups/template.html','2026-12-28'],
+    ['Writeup template','writeups/template.html','2025-12-28'],
+
   ],
   tools:[
     ['AI Prompt Crafter','tools/Prompt-Crafter.html'],
   ],
 };
+PAGES.writeups.sort((a,b)=>(b[2]||'').localeCompare(a[2]||''));
 const SECTIONS={
   writeups:['Scripture Pavilion','Red team writeups','M3 2h10v2H5v8h8v2H3zM6 5h6v1H6zm0 3h5v1H6z'],
   tools:['Artifact Vault','Tools','M12 1h3v3L8 11 5 8zM3 8l5 5-1 1-2-2-2 3-2-2 3-2-2-2z']
