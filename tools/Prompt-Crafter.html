@@ -7,7 +7,8 @@
 <style>
   /* this file gets fetched into another page. first throw away that page's styles
      for everything in here, then add our own below (svg icons are left alone) */
-  #crafter, #crafter :where(*:not(svg, svg *)) { all: revert; }
+  /* the text box is left out: in Safari, resetting it can also switch off typing */
+  #crafter, #crafter :where(*:not(svg, svg *, [contenteditable])) { all: revert; }
  
   /* colors in one place so they're easy to change */
   #crafter {
@@ -48,6 +49,9 @@
  
   /* hidden text tags. !important so the site's css can't flatten them */
   #crafter #editor { caret-color: #1d2027 !important; }
+  /* say outright that the box can be typed in, and the tags inside it can't */
+  #crafter #editor { -webkit-user-modify: read-write !important; }
+  #crafter #editor .inv { -webkit-user-modify: read-only !important; }
   /* the page around the tool must not switch off clicking or text selection in the box */
   #crafter #editor { -webkit-user-select: text !important; user-select: text !important; pointer-events: auto !important; cursor: text !important; position: relative; z-index: 1; }
   #crafter textarea, #crafter input { -webkit-user-select: text !important; user-select: text !important; pointer-events: auto !important; }
@@ -318,6 +322,22 @@ const CODECS = {
   'Unicode tags (invisible)': tags,
   'Zero-width binary (invisible)': zw
 };
+ 
+// ---------- hidden characters ----------
+// [code point, button label, hover text]
+const INVISIBLE = [
+  [0x200B, 'ZWSP', 'Zero-width space. Splits a word without showing any gap.'],
+  [0x200C, 'ZWNJ', 'Zero-width non-joiner. Stops two letters from joining.'],
+  [0x200D, 'ZWJ',  'Zero-width joiner. Glues characters together, like in combined emoji.'],
+  [0x2060, 'WJ',   'Word joiner. Invisible, and stops a line break.'],
+  [0xFEFF, 'BOM',  'Byte order mark. Normally at the start of a file, invisible elsewhere.'],
+  [0x00AD, 'SHY',  'Soft hyphen. Only shows if the word wraps to a new line.'],
+  [0x00A0, 'NBSP', 'No-break space. Looks like a space but is a different character.'],
+  [0x3164, 'HF',   'Hangul filler. Looks blank but counts as a letter.'],
+  [0x180E, 'MVS',  'Mongolian vowel separator. An invisible spacing control.'],
+  [0x200E, 'LRM',  'Left-to-right mark. Hints the reading direction.'],
+  [0x200F, 'RLM',  'Right-to-left mark. Same, for right-to-left.'],
+  [0x202E, 'RLO',  'Right-to-left override. Makes the text after it display backwards.'],
   [0x202C, 'PDF',  'Pop directional formatting. Ends an RLO. Not related to PDF files.']
 ];
 // matches any hidden character
@@ -695,6 +715,8 @@ function stopEditing() {
 }
  
 // keep the cursor where it was when a tag is pressed
+// switch typing on from the script too, in case the page dropped the setting while loading the file
+editor.setAttribute('contenteditable', 'true');
 // if the page around the tool blocked the normal click, put the cursor in the box ourselves
 editor.addEventListener('click', e => {
   if (document.activeElement === editor || e.target.closest('.inv')) return;
