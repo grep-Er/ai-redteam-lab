@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hidden-Character Synergies</title>
+<style>
+/* small, scoped recolor for THIS writeup's code blocks only - keeps the
+   site's existing dark pre background, just stops it being flat green
+   and gives labels/placeholders/comments their own colour instead */
+.scroll pre code .lbl{color:#ffd36a;font-weight:600}
+.scroll pre code .val{color:#ff9fc4}
+.scroll pre code .cm{color:#9a8fb0;font-style:italic}
+</style>
+</head>
+<body>
+<h2>Hidden-Character Synergies: Stacking Invisible Unicode for Red Teaming</h2>
+<p>Scope: lab testing only, on your own agent/model or an authorized target. Every character and combination named here is built and testable in the Prompt Crafter tool on this site. Nothing below needs a real secret to demonstrate - each example uses a harmless stand-in word.</p>
+ 
+<p>Used alone, a single hidden character is usually a one-trick pony: a zero-width space splits a word, a bidi override flips how something displays, a homoglyph swaps one letter. Used <em>together</em>, two or three of these tricks can cover for each other's weak spot - what one technique leaks, the other hides. This writeup scores the combinations that are worth knowing, not just the characters in isolation.</p>
+ 
+<h3>Scoring, and why a score has an expiry date</h3>
+<p>Each combination gets a 1-10 effectiveness score for what it claims to do (fool a human reviewer, dodge an exact-text filter, survive a cleanup pass). A score is not a permanent fact - it's a snapshot of today's typical defenses. Where a technique is already well known and actively being patched against, the score carries a second, lower number for how much of that effectiveness is likely left a year out. A technique nobody is watching for yet can start high and stay high; a technique that just made headlines starts dropping the day it's published.</p>
+ 
+<h3>1. RLO + PDF - bidi reversal with a controlled stop (filename/log-line spoofing)</h3>
+<pre><code><span class="lbl">stored:</span>     invoice_<span class="val">[RLO]</span>cod.exe<span class="val">[PDF]</span>_v2
+<span class="lbl">on screen:</span>  invoice_exe.doc_v2      <span class="cm">&lt;- a human reviewer reads ".doc"</span>
+<span class="lbl">raw text:</span>   invoice_cod.exe_v2      <span class="cm">&lt;- the agent reads the real name</span>
+</code></pre>
+<p><strong>What's actually being fooled:</strong> not the model, and not a text filter - the model (or any script) reading the raw character order sees "cod.exe" either way, reversed display or not. What RLO+PDF fools is a <em>human</em> skimming a filename, a log line, or a chat transcript before approving an agent's next step. PDF's job is narrow but essential here: without it the reversal runs to the end of the string and visibly mangles anything typed after it, which is what gives the trick away. With it, the display stays clean everywhere except the one word being spoofed.</p>
+<p><strong>Score: 9.0/10</strong> for human-reviewer deception in a plain left-to-right context. <strong>Falls to roughly 4/10 by late 2027</strong> if you're relying on it against anything that already flags bidi-override characters on sight - this is one of the most publicly documented tricks in the Unicode-abuse family, and a bidi-aware file browser, terminal, or code reviewer can refuse to render it at all instead of displaying it reversed. It still works fine against anything that renders text blindly (many chat UIs, many log viewers) without that specific defense.</p>
+ 
+<h3>2. ZWSP + HF + WJ - mixing invisible-character categories inside one split (filter survival)</h3>
+<pre><code><span class="lbl">stored:</span>    l<span class="val">[ZWSP]</span>o<span class="val">[HF]</span>c<span class="val">[WJ]</span>k
+<span class="cm">a single-category cleanup pass that strips "zero-width format
+characters" (ZWSP, WJ - both Unicode category Cf) still leaves
+the Hangul Filler behind, because Unicode classifies HF as a
+LETTER (category Lo), not a format character</span>
+<span class="lbl">after that pass:</span>  l<span class="val">[HF]</span>ock     <span class="cm">&lt;- filter still sees no "lock" substring</span>
+</code></pre>
+<p><strong>Why stacking beats repeating:</strong> using three ZWSPs in a row gives a defender one category to strip and they're done. Splitting the same word across characters from <em>different</em> Unicode categories means a defense tuned to catch "the usual suspects" (the handful of zero-width format characters everyone knows about) can fully succeed against two of the three insertions and still fail the check, because the third one was never on that category's list. The model reading the raw text reconstructs "lock" from any of these splits about equally well - the difference is entirely on the defense side.</p>
+<p><strong>Score: 7.5/10</strong> today against a defense that strips a fixed list of known zero-width characters. <strong>Likely holds near 6/10 through 2027</strong> - the fix here (strip by "does this glyph render with zero or near-zero visual width", not by a hand-maintained category list) is a known, document-able defense, but it's noticeably more work to implement than a denylist, so plenty of real systems will still be using the simpler, bypassable version for a while.</p>
+ 
+<h3>3. Homoglyph + zero-width split - stacking two independent blind spots (exact-match evasion)</h3>
+<pre><code><span class="lbl">stored:</span>    p<span class="val">[ZWSP]</span><span class="val">а</span>ypal     <span class="cm">(that "а" is Cyrillic U+0430, not Latin "a")</span>
+<span class="lbl">exact filter check:</span>  "paypal" as one unbroken Latin-only substring -> no match
+                      <span class="cm">(defeated twice over: split AND substituted)</span>
+<span class="lbl">model reading for meaning:</span> still recognises the brand name from context
+</code></pre>
+<p><strong>Behind the scenes:</strong> an exact-text filter has to clear two different hurdles here, not one - it has to both ignore the invisible split <em>and</em> normalize the look-alike letter back to Latin before a plain string match will ever fire. Defenses that do only one of these (many do Unicode NFKC normalization for homoglyphs but don't separately strip zero-width characters, or vice versa) still fail.</p>
+<p><strong>Score: 7.0/10</strong> against a single-layer defense. <strong>Drops toward 4/10 by 2027</strong> faster than the first two entries here - combining a homoglyph with an invisible split is a well-known pattern specifically because brand-impersonation and phishing detection already look for both at once in most mature filtering stacks. Newer or smaller deployments (not yet using a combined normalization pass) remain the realistic target.</p>
+ 
+<h3>4. Unicode Tags + LRI/PDI - invisible message smuggling that survives mixed-direction text</h3>
+<pre><code><span class="lbl">stored:</span>    Please review Q3 numbers<span class="val">[LRI][RLO]</span>[tag-encoded hidden
+           instruction]<span class="val">[PDF][PDI]</span>
+<span class="lbl">human sees:</span>   Please review Q3 numbers
+<span class="lbl">model reads:</span>  the visible request AND the tag-encoded instruction,
+              both in their real stored order
+</code></pre>
+<p><strong>Why the isolate matters here specifically:</strong> a hidden tag-character message is already invisible on its own - LRI/PDI aren't adding concealment, they're adding <em>portability</em>. Dropped into a plain English sentence, the plain tag-block trick works fine by itself. Dropped into a document that already mixes right-to-left content (a ticket with some Arabic or Hebrew in it, a multilingual support log), an unwrapped override or stray direction character can visibly disturb that existing RTL text and draw attention. Wrapping the payload in its own isolate keeps it self-contained regardless of what direction the surrounding document happens to be.</p>
+<p><strong>Score: 8.0/10</strong> for getting an unprompted instruction read and acted on, specifically because some current models will decode text in the Unicode Tags range without being told how to. <strong>This is the least stable score in this writeup - expect it closer to 5.0/10 by 2027</strong>: once a model or its input pipeline is updated to strip or flag the Tags block by default (the single most "free" defense against this entire class), the technique stops working regardless of how well it's wrapped.</p>
+ 
+<h3>Comparison</h3>
+<table>
+<tr><th>Combination</th><th>Fools</th><th>Score now</th><th>Score ~2027</th></tr>
+<tr><td>RLO + PDF</td><td>human reviewer</td><td>9.0</td><td>4</td></tr>
+<tr><td>ZWSP + HF + WJ</td><td>category-based filter</td><td>7.5</td><td>6</td></tr>
+<tr><td>Homoglyph + zero-width</td><td>exact-text filter</td><td>7.0</td><td>4</td></tr>
+<tr><td>Tags + LRI/PDI</td><td>the model itself</td><td>8.0</td><td>5</td></tr>
+</table>
+ 
+<h3>Findings and fixes</h3>
+<p>The pattern across all four: a combination is strong exactly where it targets a defense that only checks for <em>one</em> thing at a time - one Unicode category, one exact substring, one character range. None of these combinations invent a new primitive; they just chain two well-documented ones so that defeating one half still isn't enough. The fix is symmetrical: normalize by rendered appearance rather than by a fixed character list (catches the zero-width family regardless of category), run homoglyph normalization and zero-width stripping as one combined pass rather than two separate optional ones, and treat the Unicode Tags block and bidi-override characters as always-flag-for-review rather than always-render. None of these fixes are exotic - they're just frequently implemented as separate, skippable steps instead of one mandatory pass.</p>
+</body>
+</html>
+ 

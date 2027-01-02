@@ -1230,6 +1230,22 @@ $('stripBtn').onclick = () => {
   replaceRange(0, getText().length, cleanText(getText()));
 };
 // View clean (eye) button
+$('eyeBtn').onclick = () => showClean(!editor.hidden);
+// "your own text" goes first in the list, then the hidden characters added above
+$('spreadChar').prepend(make('option', { value: 'custom', textContent: 'my own text' }));
+$('spreadChar').selectedIndex = 1;
+// only show the text input for "my own text"
+$('spreadChar').onchange = () => $('customText').disabled = $('spreadChar').value !== 'custom';
+ 
+// fill the "written as" list
+for (const name of ['as it is', ...Object.keys(CODECS)]) {
+  $('spreadAs').append(make('option', { value: name, textContent: name }));
+}
+ 
+// split by what you see, so emoji don't get broken apart
+const letters = text => [...new Intl.Segmenter().segment(text)].map(part => part.segment);
+ 
+// Apply button: put something between letters or words
 $('spreadBtn').onclick = () => {
   let piece = $('spreadChar').value;
   if (piece === 'custom') piece = $('customText').value;
